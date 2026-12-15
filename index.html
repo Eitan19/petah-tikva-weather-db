@@ -39,6 +39,22 @@
   }
   form { padding: 28px; }
 
+  .live {
+    width: 100%;
+    margin-bottom: 14px;
+    padding: 12px;
+    border: 2px solid var(--action);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--action);
+    font: inherit;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .live:hover { background: var(--page); }
+  .live:disabled { opacity: .6; cursor: wait; }
+
   .examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 24px; }
   .examples span { color: var(--muted); }
   .examples button {
@@ -116,12 +132,13 @@
 <body>
 <main>
   <h1>כמה חם יהיה מחר בפתח תקווה?</h1>
-  <p class="intro">ממלאים את מזג האוויר של היום, והמודל חוזה את הטמפרטורה המקסימלית של מחר.</p>
+  <p class="intro">המודל חוזה את הטמפרטורה המקסימלית של מחר לפי מזג האוויר של היום.</p>
 
   <div class="panel">
     <form id="form" novalidate>
+      <button class="live" id="live" type="button">תחזית לפי מזג האוויר של היום</button>
       <div class="examples">
-        <span>ימים אמיתיים מ־2026:</span>
+        <span>או יום לדוגמה מ־2026:</span>
         <button type="button" data-example="winter">חורף</button>
         <button type="button" data-example="spring">אביב</button>
         <button type="button" data-example="summer">קיץ</button>
@@ -162,7 +179,7 @@
     <section class="result" id="result" aria-live="polite">
       <p id="result-date">התחזית למחר</p>
       <p class="degrees" id="degrees">?</p>
-      <p class="change" id="change">ממלאים את הפרטים ולוחצים על הכפתור, או בוחרים יום לדוגמה.</p>
+      <p class="change" id="change"></p>
       <p class="note" id="note" hidden>המודל טועה בממוצע ב־1.65 מעלות.</p>
     </section>
   </div>
@@ -181,8 +198,11 @@
     summer: { today: "2026-07-15", max_temp: 32.9, humidity: 68, wind_speed: 13.7, pressure: 1002.9 },
   };
 
+  const START_MESSAGE = 'לוחצים על "תחזית לפי מזג האוויר של היום", או ממלאים את הפרטים לבד.';
+
   const form = document.getElementById("form");
   const submitButton = form.querySelector(".submit");
+  const liveButton = document.getElementById("live");
   const inputs = [...form.querySelectorAll("input")];
   const element = id => document.getElementById(id);
 
@@ -215,7 +235,7 @@
     element("result").style.backgroundColor = "";
     element("result-date").textContent = "התחזית למחר";
     element("degrees").textContent = "?";
-    element("change").textContent = "ממלאים את הפרטים ולוחצים על הכפתור, או בוחרים יום לדוגמה.";
+    element("change").textContent = START_MESSAGE;
     element("note").hidden = true;
   }
 
@@ -266,14 +286,35 @@
     clearResult();
   });
 
-  for (const button of form.querySelectorAll("[data-example]")) {
-    button.addEventListener("click", () => {
-      for (const [name, value] of Object.entries(EXAMPLES[button.dataset.example])) {
-        form.elements[name].value = value;
-      }
-      predict();
-    });
+  function fillAndPredict(weather) {
+    for (const [name, value] of Object.entries(weather)) {
+      form.elements[name].value = value;
+    }
+    return predict();
   }
+
+  for (const button of form.querySelectorAll("[data-example]")) {
+    button.addEventListener("click", () => fillAndPredict(EXAMPLES[button.dataset.example]));
+  }
+
+  liveButton.addEventListener("click", async () => {
+    element("form-message").textContent = "";
+    liveButton.disabled = true;
+    try {
+      const response = await fetch("/today");
+      if (!response.ok) throw new Error(`Server returned ${response.status}`);
+      await fillAndPredict(await response.json());
+    } catch (error) {
+      console.error(error);
+      clearResult();
+      element("form-message").textContent =
+        "לא הצלחנו להביא את מזג האוויר של היום. כדאי לבדוק את החיבור לאינטרנט, או למלא את הפרטים לבד.";
+    } finally {
+      liveButton.disabled = false;
+    }
+  });
+
+  clearResult();
 </script>
 </body>
 </html>
