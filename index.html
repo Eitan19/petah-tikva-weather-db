@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>כמה חם יהיה מחר בפתח תקווה?</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --ink: #17303d;
+    --muted: #536974;
+    --line: #c9d5db;
+    --page: #e9f0f3;
+    --action: #17465c;
+    --error: #a92b1b;
+    --result: #17465c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 32px 16px;
+    background: var(--page);
+    color: var(--ink);
+    font: 16px/1.5 "Segoe UI", Arial, sans-serif;
+  }
+  main { width: 100%; max-width: 960px; }
+  h1 { margin: 0 0 4px; font-size: clamp(28px, 5vw, 42px); line-height: 1.15; }
+  .intro { margin: 0 0 24px; color: var(--muted); }
+
+  .panel {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    background: #fff;
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  form { padding: 28px; }
+
+  .examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 24px; }
+  .examples span { color: var(--muted); }
+  .examples button {
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+  .examples button:hover { border-color: var(--action); }
+
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; }
+  .field:first-child { grid-column: 1 / -1; }
+  label { display: block; margin-bottom: 4px; font-weight: 600; }
+  /* Keep English text in its own direction inside the Hebrew page */
+  label small, footer a { display: inline-block; }
+  label small { direction: ltr; color: var(--muted); font-size: 14px; font-weight: 400; }
+  input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #8299a4;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+  }
+  input[aria-invalid="true"] { border-color: var(--error); }
+  .message { margin: 4px 0 0; color: var(--error); font-size: 14px; }
+  .message:empty { display: none; }
+
+  .submit {
+    width: 100%;
+    margin-top: 24px;
+    padding: 13px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--action);
+    color: #fff;
+    font: inherit;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .submit:hover { background: #0f3446; }
+  .submit:disabled { opacity: .6; cursor: wait; }
+  :focus-visible { outline: 3px solid #e59a2f; outline-offset: 2px; }
+
+  .result {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 28px;
+    background: var(--result);
+    color: #fff;
+    transition: background-color .4s;
+  }
+  .result p { margin: 0; }
+  .degrees { margin: 4px 0 !important; font-size: clamp(72px, 11vw, 112px); font-weight: 300; line-height: 1.1; }
+  .change { font-size: 18px; }
+  .note { margin-top: 20px !important; font-size: 14px; }
+
+  footer { margin-top: 16px; color: var(--muted); font-size: 14px; }
+  a { color: var(--action); }
+
+  @media (max-width: 720px) {
+    .panel { grid-template-columns: 1fr; }
+    form, .result { padding: 20px; }
+  }
+  @media (max-width: 420px) { .fields { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .result { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>כמה חם יהיה מחר בפתח תקווה?</h1>
+  <p class="intro">ממלאים את מזג האוויר של היום, והמודל חוזה את הטמפרטורה המקסימלית של מחר.</p>
+
+  <div class="panel">
+    <form id="form" novalidate>
+      <div class="examples">
+        <span>ימים אמיתיים מ־2026:</span>
+        <button type="button" data-example="winter">חורף</button>
+        <button type="button" data-example="spring">אביב</button>
+        <button type="button" data-example="summer">קיץ</button>
+      </div>
+
+      <div class="fields">
+        <div class="field">
+          <label for="today">התאריך של היום</label>
+          <input id="today" name="today" type="date" required aria-describedby="today-message">
+          <p class="message" id="today-message"></p>
+        </div>
+        <div class="field">
+          <label for="max_temp">טמפרטורה מקסימלית <small>(°C)</small></label>
+          <input id="max_temp" name="max_temp" type="number" min="0" max="50" step="any" required aria-describedby="max_temp-message">
+          <p class="message" id="max_temp-message"></p>
+        </div>
+        <div class="field">
+          <label for="humidity">לחות ממוצעת <small>(%)</small></label>
+          <input id="humidity" name="humidity" type="number" min="0" max="100" step="any" required aria-describedby="humidity-message">
+          <p class="message" id="humidity-message"></p>
+        </div>
+        <div class="field">
+          <label for="wind_speed">רוח מקסימלית <small>(קמ"ש)</small></label>
+          <input id="wind_speed" name="wind_speed" type="number" min="0" max="100" step="any" required aria-describedby="wind_speed-message">
+          <p class="message" id="wind_speed-message"></p>
+        </div>
+        <div class="field">
+          <label for="pressure">לחץ אוויר <small>(hPa)</small></label>
+          <input id="pressure" name="pressure" type="number" min="980" max="1040" step="any" required aria-describedby="pressure-message">
+          <p class="message" id="pressure-message"></p>
+        </div>
+      </div>
+
+      <button class="submit" type="submit">חיזוי למחר</button>
+      <p class="message" id="form-message" role="alert"></p>
+    </form>
+
+    <section class="result" id="result" aria-live="polite">
+      <p id="result-date">התחזית למחר</p>
+      <p class="degrees" id="degrees">?</p>
+      <p class="change" id="change">ממלאים את הפרטים ולוחצים על הכפתור, או בוחרים יום לדוגמה.</p>
+      <p class="note" id="note" hidden>המודל טועה בממוצע ב־1.65 מעלות.</p>
+    </section>
+  </div>
+
+  <footer>
+    <a href="/docs">תיעוד ה־API</a> ·
+    <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>
+  </footer>
+</main>
+
+<script>
+  // Real days from new_data.csv
+  const EXAMPLES = {
+    winter: { today: "2026-01-20", max_temp: 14.5, humidity: 61, wind_speed: 12.4, pressure: 1016.7 },
+    spring: { today: "2026-04-14", max_temp: 31.0, humidity: 42, wind_speed: 8.5, pressure: 1012.0 },
+    summer: { today: "2026-07-15", max_temp: 32.9, humidity: 68, wind_speed: 13.7, pressure: 1002.9 },
+  };
+
+  const form = document.getElementById("form");
+  const submitButton = form.querySelector(".submit");
+  const inputs = [...form.querySelectorAll("input")];
+  const element = id => document.getElementById(id);
+
+  function checkInput(input) {
+    let message = "";
+    if (input.validity.valueMissing || input.validity.badInput) {
+      message = input.type === "date" ? "צריך לבחור תאריך" : "צריך להזין מספר";
+    } else if (!input.validity.valid) {
+      message = `הערך צריך להיות בין ${input.min} ל־${input.max}`;
+    }
+    element(`${input.id}-message`).textContent = message;
+    input.setAttribute("aria-invalid", String(message !== ""));
+    return message === "";
+  }
+
+  function resultColor(temperature) {
+    if (temperature < 18) return "#1f5f8b";
+    if (temperature < 25) return "#1d6f6a";
+    if (temperature < 32) return "#8f5600";
+    return "#b03a1c";
+  }
+
+  function describeChange(difference) {
+    if (Math.abs(difference) < 0.05) return "בדיוק כמו היום";
+    const direction = difference > 0 ? "חם יותר" : "קר יותר";
+    return `${direction} מהיום ב־${Math.abs(difference).toFixed(1)} מעלות`;
+  }
+
+  function clearResult() {
+    element("result").style.backgroundColor = "";
+    element("result-date").textContent = "התחזית למחר";
+    element("degrees").textContent = "?";
+    element("change").textContent = "ממלאים את הפרטים ולוחצים על הכפתור, או בוחרים יום לדוגמה.";
+    element("note").hidden = true;
+  }
+
+  function showResult(prediction, todayMax) {
+    const temperature = prediction["Predicted Max Temperature"];
+    const day = new Date(`${prediction["Prediction For"]}T12:00:00`);
+
+    element("result").style.backgroundColor = resultColor(temperature);
+    element("result-date").textContent =
+      "התחזית ל" + day.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" });
+    element("degrees").textContent = `${temperature.toFixed(1)}°`;
+    element("change").textContent = describeChange(temperature - todayMax);
+    element("note").hidden = false;
+  }
+
+  async function predict() {
+    element("form-message").textContent = "";
+    const invalid = inputs.filter(input => !checkInput(input));
+    if (invalid.length > 0) {
+      clearResult();
+      invalid[0].focus();
+      return;
+    }
+
+    submitButton.disabled = true;
+    try {
+      const values = new FormData(form);
+      const response = await fetch(`/predict?${new URLSearchParams(values)}`);
+      if (!response.ok) throw new Error(`Server returned ${response.status}`);
+      showResult(await response.json(), Number(values.get("max_temp")));
+    } catch (error) {
+      console.error(error);
+      clearResult();
+      element("form-message").textContent = "לא התקבלה תחזית. כדאי לבדוק שהשרת פועל ולנסות שוב.";
+    } finally {
+      submitButton.disabled = false;
+    }
+  }
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    predict();
+  });
+
+  // A changed input no longer matches the prediction on the screen
+  form.addEventListener("input", event => {
+    if (event.target.getAttribute("aria-invalid") === "true") checkInput(event.target);
+    clearResult();
+  });
+
+  for (const button of form.querySelectorAll("[data-example]")) {
+    button.addEventListener("click", () => {
+      for (const [name, value] of Object.entries(EXAMPLES[button.dataset.example])) {
+        form.elements[name].value = value;
+      }
+      predict();
+    });
+  }
+</script>
+</body>
+</html>

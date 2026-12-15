@@ -6,11 +6,11 @@ from typing import Annotated
 import joblib
 import pandas as pd
 from fastapi import FastAPI, Query
+from fastapi.responses import FileResponse
 
 from features import prepare_features
 
-MODEL_PATH = Path(__file__).parent / "model.pkl"
-EXAMPLE = "/predict?today=2026-07-15&max_temp=32&humidity=65&wind_speed=15&pressure=1001"
+PROJECT_DIR = Path(__file__).parent
 
 app = FastAPI(
     title="Petah Tikva Weather Predictor",
@@ -18,13 +18,13 @@ app = FastAPI(
 )
 
 # The saved model is loaded once, when the server starts
-model = joblib.load(MODEL_PATH)
+model = joblib.load(PROJECT_DIR / "model.pkl")
 
 
-@app.get("/")
+@app.get("/", include_in_schema=False)
 def home():
-    """Explain how to use the server."""
-    return {"message": "Petah Tikva Weather Predictor is running", "example": EXAMPLE, "docs": "/docs"}
+    """Show the web page."""
+    return FileResponse(PROJECT_DIR / "index.html")
 
 
 @app.get("/predict")
