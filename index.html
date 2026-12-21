@@ -20,13 +20,14 @@
     margin: 0;
     min-height: 100vh;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
     padding: 32px 16px;
     background: var(--page);
     color: var(--ink);
     font: 16px/1.5 "Segoe UI", Arial, sans-serif;
   }
-  main { width: 100%; max-width: 960px; }
+  main { width: 100%; min-width: 0; max-width: 960px; }
   h1 { margin: 0 0 4px; font-size: clamp(28px, 5vw, 42px); line-height: 1.15; }
   .intro { margin: 0 0 24px; color: var(--muted); }
 
@@ -118,6 +119,16 @@
   .change { font-size: 18px; }
   .note { margin-top: 20px !important; font-size: 14px; }
 
+  .history { margin-top: 28px; }
+  .history h2 { margin: 0 0 10px; font-size: 22px; }
+  .history p { margin: 0; color: var(--muted); }
+  .table { overflow-x: auto; background: #fff; border-radius: 12px; }
+  table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+  th, td { padding: 10px 14px; text-align: start; }
+  th { color: var(--muted); font-size: 14px; font-weight: 600; }
+  td { border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  td:last-child { font-weight: 700; }
+
   footer { margin-top: 16px; color: var(--muted); font-size: 14px; }
   a { color: var(--action); }
 
@@ -184,6 +195,22 @@
     </section>
   </div>
 
+  <section class="history">
+    <h2>התחזיות האחרונות</h2>
+    <p id="history-message">טוען...</p>
+    <div class="table" id="history-table" tabindex="0" role="region" aria-label="התחזיות האחרונות" hidden>
+      <table>
+        <thead>
+          <tr>
+            <th>מספר</th><th>נשמר בתאריך</th><th>היום</th><th>טמפרטורה</th><th>לחות</th>
+            <th>רוח</th><th>לחץ</th><th>תחזית ליום</th><th>תחזית</th>
+          </tr>
+        </thead>
+        <tbody id="history-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
   <footer>
     <a href="/docs">תיעוד ה־API</a> ·
     <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>
@@ -199,6 +226,8 @@
   };
 
   const START_MESSAGE = 'לוחצים על "תחזית לפי מזג האוויר של היום", או ממלאים את הפרטים לבד.';
+
+  const HISTORY_LENGTH = 10;
 
   const form = document.getElementById("form");
   const submitButton = form.querySelector(".submit");
@@ -251,6 +280,37 @@
     element("note").hidden = false;
   }
 
+  const formatDate = value => new Date(`${value}T12:00:00`).toLocaleDateString("he-IL");
+  const formatTime = value => new Date(value).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" }).replace(",", "");
+
+  // Show the newest rows of the predictions table in the database
+  async function loadHistory() {
+    const message = element("history-message");
+    const table = element("history-table");
+    try {
+      const response = await fetch("/predictions");
+      if (!response.ok) throw new Error(`Server returned ${response.status}`);
+      const predictions = await response.json();
+
+      const rows = predictions.slice(0, HISTORY_LENGTH).map(saved => {
+        const row = document.createElement("tr");
+        const cells = [
+          saved.id, formatTime(saved.created_at), formatDate(saved.today), `${saved.max_temp}°`, `${saved.humidity}%`,
+          saved.wind_speed, saved.pressure, formatDate(saved.prediction_for), `${saved.predicted_max_temp.toFixed(1)}°`,
+        ];
+        for (const cell of cells) row.insertCell().textContent = cell;
+        return row;
+      });
+      element("history-rows").replaceChildren(...rows);
+      table.hidden = rows.length === 0;
+      message.textContent = rows.length === 0 ? "עדיין אין תחזיות. התחזית הראשונה תופיע כאן." : "";
+    } catch (error) {
+      console.error(error);
+      table.hidden = true;
+      message.textContent = "לא הצלחנו לטעון את התחזיות ממסד הנתונים.";
+    }
+  }
+
   async function predict() {
     element("form-message").textContent = "";
     const invalid = inputs.filter(input => !checkInput(input));
@@ -264,8 +324,14 @@
     try {
       const values = new FormData(form);
       const response = await fetch(`/predict?${new URLSearchParams(values)}`);
+      if (response.status === 503) {
+        clearResult();
+        element("form-message").textContent = "אין חיבור למסד הנתונים, ולכן התחזית לא נשמרה. כדאי לבדוק ש־MySQL פועל ושהפרטים בקובץ \u2066.env\u2069 נכונים.";
+        return;
+      }
       if (!response.ok) throw new Error(`Server returned ${response.status}`);
       showResult(await response.json(), Number(values.get("max_temp")));
+      await loadHistory();
     } catch (error) {
       console.error(error);
       clearResult();
@@ -315,6 +381,7 @@
   });
 
   clearResult();
+  loadHistory();
 </script>
 </body>
 </html>

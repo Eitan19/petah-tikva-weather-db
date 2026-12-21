@@ -1,5 +1,10 @@
-"""FastAPI server that predicts tomorrow's maximum temperature in Petah Tikva."""
+"""FastAPI server that predicts tomorrow's maximum temperature in Petah Tikva.
+
+Every request to the model is saved in MySQL together with its prediction.
+"""
 import json
+import logging
+from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Annotated
@@ -7,12 +12,14 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 import joblib
+import mysql.connector
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse
 
 from collect_data import LATITUDE, LONGITUDE
 from features import prepare_features
+from prediction_data_object import PredictionDataObject
 
 PROJECT_DIR = Path(__file__).parent
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -26,13 +33,22 @@ TODAY_FIELDS = {
     "surface_pressure_mean": "pressure",
 }
 
+logger = logging.getLogger("uvicorn.error")
+
 app = FastAPI(
     title="Petah Tikva Weather Predictor",
-    description="Predicts tomorrow's maximum temperature from today's weather.",
+    description="Predicts tomorrow's maximum temperature from today's weather and saves every prediction in MySQL.",
 )
 
 # The saved model is loaded once, when the server starts
 model = joblib.load(PROJECT_DIR / "model.pkl")
+
+
+@app.exception_handler(mysql.connector.Error)
+def database_error(request: Request, error: mysql.connector.Error):
+    """Return a clear answer when MySQL is not available. The full reason is in the server log."""
+    logger.error("Database error: %s", error)
+    return JSONResponse(status_code=503, content={"detail": "Database error"})
 
 
 @app.get("/", include_in_schema=False)
@@ -71,7 +87,7 @@ def predict(
     wind_speed: Annotated[float, Query(ge=0, le=100, description="Today's maximum wind speed (km/h)")],
     pressure: Annotated[float, Query(ge=980, le=1040, description="Today's average surface pressure (hPa)")],
 ):
-    """Return the predicted maximum temperature for tomorrow."""
+    """Predict tomorrow's maximum temperature and save the request with its result."""
     weather = pd.DataFrame({
         "Date": [today],
         "MaxTemp": [max_temp],
@@ -79,9 +95,24 @@ def predict(
         "WindSpeed": [wind_speed],
         "Pressure": [pressure],
     })
-    prediction = model.predict(prepare_features(weather))[0]
+    prediction_for = today + timedelta(days=1)
+    predicted_max_temp = round(float(model.predict(prepare_features(weather))[0]), 1)
+
+    # Each request opens its own connection, because requests can run at the same time
+    with closing(PredictionDataObject()) as predictions:
+        prediction_id = predictions.create(
+            today, max_temp, humidity, wind_speed, pressure, prediction_for, predicted_max_temp
+        )
 
     return {
-        "Prediction For": today + timedelta(days=1),
-        "Predicted Max Temperature": round(float(prediction), 1),
+        "Prediction ID": prediction_id,
+        "Prediction For": prediction_for,
+        "Predicted Max Temperature": predicted_max_temp,
     }
+
+
+@app.get("/predictions")
+def saved_predictions():
+    """Return all the requests and predictions saved in the database, newest first."""
+    with closing(PredictionDataObject()) as predictions:
+        return predictions.get_all()
