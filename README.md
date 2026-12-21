@@ -191,6 +191,8 @@ SELECT * FROM weather.predictions;
 
 <div dir="rtl">
 
+![הטבלה ב־MySQL Workbench](images/mysql_workbench.png)
+
 אותן שורות מופיעות גם בטבלה שבתחתית הדף ובכתובת `/predictions`:
 
 ![התחזיות השמורות](images/server_predictions.png)
